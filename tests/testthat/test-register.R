@@ -151,4 +151,15 @@ for (ii in seq_len(nrow(df_file))) {
 			expect_error(register_(empty_file))
 		}
 	})
+
+	test_that(paste("register keeps commodity of zero amounts using", toolchain), {
+		skip_if(toolchain %in% deprecated_toolchains)
+		skip_toolchain(file, toolchain)
+
+		zero_file <- zero_amount_file(toolchain)
+		on.exit(unlink(zero_file), add = TRUE)
+		zero <- dplyr::filter(register_(zero_file), account == "Assets:PreTax401k")
+		expect_equal(zero$amount, 0)
+		expect_equal(zero$commodity, "IRAUSD")
+	})
 }

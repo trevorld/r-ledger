@@ -42,4 +42,14 @@ for (ii in seq_len(nrow(df_file))) {
 			c(5000, 4361.39, 6743.39)
 		)
 	})
+
+	test_that(paste("net_worth keeps commodity of zero amounts using", toolchain), {
+		skip_toolchain(file, toolchain)
+
+		zero_file <- zero_amount_file(toolchain)
+		on.exit(unlink(zero_file), add = TRUE)
+		df <- net_worth_(zero_file)
+		expect_equal(df$commodity, c("IRAUSD", "USD"))
+		expect_equal(df$net_worth, c(0, 10))
+	})
 }

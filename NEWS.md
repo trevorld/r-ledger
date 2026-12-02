@@ -1,3 +1,8 @@
+ledger 2.1.2 (development)
+==========================
+
+* `register_ledger()` now cleans up its temporary files on Windows.
+
 ledger 2.1.1
 ============
 

@@ -99,7 +99,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 				)
 			)
 			file <- .bean_report(file, "ledger")
-			on.exit(unlink(file))
+			on.exit(unlink(file), add = TRUE)
 			register_ledger(file, ..., date = date)
 		},
 		"bean-report_hledger" = {
@@ -110,7 +110,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 				)
 			)
 			file <- .bean_report(file, "hledger")
-			on.exit(unlink(file))
+			on.exit(unlink(file), add = TRUE)
 			register_hledger(file, ..., date = date)
 		}
 	)
@@ -293,7 +293,7 @@ register_hledger <- function(
 
 .read_hledger <- function(hfile, flags) {
 	cfile <- tempfile(fileext = ".csv")
-	on.exit(unlink(cfile))
+	on.exit(unlink(cfile), add = TRUE)
 	args <- c("print", "-f", .nf(hfile), "-o", .nf(cfile), flags)
 	.system("hledger", args)
 	df <- .read_csv(cfile)
@@ -390,14 +390,14 @@ register_ledger <- function(file, flags = "", date = NULL) {
 
 .read_ledger <- function(lfile, flags) {
 	cfile <- tempfile(fileext = ".csv")
-	on.exit(unlink(cfile))
+	on.exit(unlink(cfile), add = TRUE)
 	if (.Platform$OS.type == "windows") {
 		# ledger on Windows seems to choke on absolute file paths
 		tlfile <- tempfile(fileext = ".ledger")
-		on.exit(unlink(tlfile))
+		on.exit(unlink(tlfile), add = TRUE)
 		file.copy(lfile, tlfile)
 		wd <- getwd()
-		on.exit(setwd(wd))
+		on.exit(setwd(wd), add = TRUE)
 		setwd(tempdir())
 		args <- c("csv", "-f", basename(tlfile), "-o", basename(cfile), flags)
 	} else {

@@ -53,3 +53,25 @@ for (ii in seq_len(nrow(df_file))) {
 		expect_equal(df$net_worth, c(0, 10))
 	})
 }
+
+for (toolchain in c("ledger", "hledger")) {
+	test_that(paste("net_worth groups by top-level account names with spaces using", toolchain), {
+		skip_toolchain(NULL, toolchain)
+
+		jfile <- tempfile(fileext = paste0(".", toolchain))
+		on.exit(unlink(jfile), add = TRUE)
+		writeLines(
+			c(
+				"2020-01-01 Opening",
+				"    Assets Old:Cash  10 USD",
+				"    Assets Old:Savings  20 USD",
+				"    Liabilities:Card  -5 USD",
+				"    Equity:Opening"
+			),
+			jfile
+		)
+		df <- ledger::net_worth(jfile, toolchain = toolchain)
+		expect_named(df, c("date", "commodity", "net_worth", "assets old", "liabilities"))
+		expect_equal(df[["assets old"]], 30)
+	})
+}

@@ -21,17 +21,20 @@ df_file <- data.frame(
 	stringsAsFactors = FALSE
 )
 
-test_that(".assert_toolchain works as expected", {
-	expect_error(.assert_toolchain("does-not-exist"), "does-not-exist binaries not found on path")
+test_that("assert_toolchain_available works as expected", {
+	expect_error(
+		assert_toolchain_available("does-not-exist"),
+		"does-not-exist binaries not found on path"
+	)
 })
-test_that(".system includes command output in errors", {
+test_that("run_tool includes command output in errors", {
 	rscript <- file.path(R.home("bin"), "Rscript")
 	args <- c("-e", shQuote("message('boom'); quit(status = 2)"))
-	expect_error(.system(rscript, args), "had an import error \\(exit status 2\\):\nboom")
+	expect_error(run_tool(rscript, args), "had an import error \\(exit status 2\\):\nboom")
 })
 test_that("register reports ledger's own error message", {
 	skip_on_cran()
-	skip_if_not(.is_toolchain_supported("ledger"), "ledger binaries not found")
+	skip_if_not(is_toolchain_available("ledger"), "ledger binaries not found")
 	bad_file <- tempfile(fileext = ".ledger")
 	on.exit(unlink(bad_file), add = TRUE)
 	writeLines(c("2016-01-01 * Bad", "  Assets:A   10 USD", "  Assets:B   -5 USD"), bad_file)
@@ -39,7 +42,7 @@ test_that("register reports ledger's own error message", {
 })
 test_that("register_ledger() resolves relative include directives", {
 	skip_on_cran()
-	skip_if_not(.is_toolchain_supported("ledger"), "ledger binaries not found")
+	skip_if_not(is_toolchain_available("ledger"), "ledger binaries not found")
 	dir <- tempfile()
 	dir.create(dir)
 	on.exit(unlink(dir, recursive = TRUE), add = TRUE)
@@ -50,19 +53,19 @@ test_that("register_ledger() resolves relative include directives", {
 })
 test_that("register_ledger() falls back to relative paths for old Cygwin ledger builds", {
 	skip_on_cran()
-	skip_if_not(.is_toolchain_supported("ledger"), "ledger binaries not found")
+	skip_if_not(is_toolchain_available("ledger"), "ledger binaries not found")
 	expected <- register_ledger(lfile)
-	real_system <- .system
+	real_run_tool <- run_tool
 	local_mocked_bindings(
-		.is_windows = function() TRUE,
-		.system = function(cmd, args) {
+		is_windows = function() TRUE,
+		run_tool = function(cmd, args) {
 			if (grepl("[/\\\\]", args[3L])) {
 				stop(
 					"ledger had an import error (exit status 1):\nError: Cannot read journal file",
 					call. = FALSE
 				)
 			}
-			real_system(cmd, args)
+			real_run_tool(cmd, args)
 		}
 	)
 	expect_equal(register_ledger(lfile), expected)
@@ -76,7 +79,7 @@ test_that("register works as expected", {
 		ledger::register("test.docx", toolchain = "docx"),
 		"docx binaries not found on path"
 	)
-	if (.is_toolchain_supported("ledger")) {
+	if (is_toolchain_available("ledger")) {
 		expect_error(
 			ledger::register("test.docx", toolchain = "ledger"),
 			"ledger had an import error"
@@ -84,19 +87,19 @@ test_that("register works as expected", {
 	}
 })
 test_that("default_toolchain works as expected", {
-	if (.is_toolchain_supported("ledger")) {
+	if (is_toolchain_available("ledger")) {
 		expect_equal(default_toolchain("test.ledger"), "ledger")
 	}
-	if (.is_toolchain_supported("hledger")) {
+	if (is_toolchain_available("hledger")) {
 		expect_equal(default_toolchain("test.hledger"), "hledger")
 	}
-	if (.is_toolchain_supported("beancount")) {
+	if (is_toolchain_available("beancount")) {
 		expect_equal(default_toolchain("test.beancount"), "beancount")
 	}
 })
 
 skip_toolchain <- function(file, toolchain) {
-	if (!.is_toolchain_supported(toolchain)) {
+	if (!is_toolchain_available(toolchain)) {
 		expect_error(ledger::register(file, toolchain = toolchain))
 		skip(paste(toolchain, "binaries not found"))
 	}

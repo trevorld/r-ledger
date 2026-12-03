@@ -83,7 +83,7 @@ default_toolchain <- function(file) {
 #'      head(dfb)
 #'  }
 register <- function(file, ..., toolchain = default_toolchain(file), date = NULL) {
-	.assert_toolchain(toolchain)
+	assert_toolchain_available(toolchain)
 	switch(
 		toolchain,
 		"ledger" = register_ledger(file, ..., date = date),
@@ -98,7 +98,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 					'Use `toolchain = "beancount"` instead.'
 				)
 			)
-			file <- .bean_report(file, "ledger")
+			file <- convert_with_bean_report(file, "ledger")
 			on.exit(unlink(file), add = TRUE)
 			register_ledger(file, ..., date = date)
 		},
@@ -109,7 +109,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 					'Use `toolchain = "beancount"` instead.'
 				)
 			)
-			file <- .bean_report(file, "hledger")
+			file <- convert_with_bean_report(file, "hledger")
 			on.exit(unlink(file), add = TRUE)
 			register_hledger(file, ..., date = date)
 		}
@@ -117,7 +117,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 }
 
 #' @importFrom tidyselect matches
-.select_columns <- function(df) {
+select_register_columns <- function(df) {
 	select(
 		df,
 		"date",
@@ -138,21 +138,21 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 	)
 }
 
-.nf <- function(filename) shQuote(normalizePath(filename, mustWork = FALSE))
+shell_path <- function(filename) shQuote(normalizePath(filename, mustWork = FALSE))
 
-.bean_report <- function(file, format) {
+convert_with_bean_report <- function(file, format) {
 	tfile <- tempfile(fileext = paste0(".", format))
-	args <- c("-o", .nf(tfile), .nf(file), format)
-	if (.Platform$OS.type == "windows") {
+	args <- c("-o", shell_path(tfile), shell_path(file), format)
+	if (is_windows()) {
 		# bean-report on Windows seems to choke when called from system2
-		shell(paste("bean-report -o", .nf(tfile), .nf(file), format), mustWork = TRUE)
+		shell(paste("bean-report -o", shell_path(tfile), shell_path(file), format), mustWork = TRUE)
 	} else {
-		.system("bean-report", args)
+		run_tool("bean-report", args)
 	}
 	tfile
 }
 
-.beancount_query <- function(date) {
+bql_query <- function(date) {
 	query <- paste(
 		"select date, flag as mark, account, payee,",
 		"narration as description,",
@@ -182,7 +182,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 
 #' @importFrom stringr str_squish
 #' @importFrom stringr str_trim
-.clean_beancount <- function(df) {
+clean_beancount_csv <- function(df) {
 	if (nrow(df) == 0L) {
 		tibble(
 			date = as.Date(character()),
@@ -213,14 +213,14 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 			tags = str_squish(.data$tags),
 			id = str_trim(.data$id)
 		)
-		.select_columns(df)
+		select_register_columns(df)
 	}
 }
 
 #' @rdname register
 #' @export
 register_beancount <- function(file, date = NULL) {
-	if (.is_binary_on_path("bean-query")) {
+	if (has_binary("bean-query")) {
 		register_bean_query(file, date)
 	} else {
 		register_rledger(file, date)
@@ -232,25 +232,28 @@ register_beancount <- function(file, date = NULL) {
 #' @export
 register_bean_query <- function(file, date = NULL) {
 	cfile <- tempfile(fileext = ".csv")
-	query <- .beancount_query(date)
-	args <- c("-f", "csv", "-o", .nf(cfile), .nf(file), shQuote(query))
-	if (.Platform$OS.type == "windows") {
+	query <- bql_query(date)
+	args <- c("-f", "csv", "-o", shell_path(cfile), shell_path(file), shQuote(query))
+	if (is_windows()) {
 		# bean-query on Windows seems to choke when called from system2
-		shell(paste("bean-query -f csv -o", .nf(cfile), .nf(file), shQuote(query)), mustWork = TRUE)
+		shell(
+			paste("bean-query -f csv -o", shell_path(cfile), shell_path(file), shQuote(query)),
+			mustWork = TRUE
+		)
 	} else {
-		.system("bean-query", args)
+		run_tool("bean-query", args)
 	}
-	.clean_beancount(.read_csv(cfile))
+	clean_beancount_csv(read_csv_tibble(cfile))
 }
 
 #' @rdname register
 #' @export
 register_rledger <- function(file, date = NULL) {
 	cfile <- tempfile(fileext = ".csv")
-	query <- .beancount_query(date)
-	args <- c("query", "-f", "csv", "-o", .nf(cfile), .nf(file), shQuote(query))
-	.system("rledger", args)
-	.clean_beancount(.read_csv(cfile))
+	query <- bql_query(date)
+	args <- c("query", "-f", "csv", "-o", shell_path(cfile), shell_path(file), shQuote(query))
+	run_tool("rledger", args)
+	clean_beancount_csv(read_csv_tibble(cfile))
 }
 
 #' @rdname register
@@ -269,45 +272,40 @@ register_hledger <- function(
 	if (!is.null(date)) {
 		flags <- c(flags, paste0("--end=", date))
 	}
-	df <- .register_hledger_helper(file, flags, add_mark)
+	df <- read_hledger(file, flags, add_mark)
 	if (add_cost) {
-		df_c <- .register_hledger_helper(file, c(flags, "--cost"), add_mark)
+		df_c <- read_hledger(file, c(flags, "--cost"), add_mark)
 		df$historical_cost <- df_c$amount
 		df$hc_commodity <- df_c$commodity
 	}
 	if (add_value) {
-		df_m <- .register_hledger_helper(file, c(flags, "-V"), add_mark)
+		df_m <- read_hledger(file, c(flags, "-V"), add_mark)
 		df$market_value <- df_m$amount
 		df$mv_commodity <- df_m$commodity
 	}
-	.select_columns(df)
+	select_register_columns(df)
 }
 
-.register_hledger_helper <- function(hfile, flags = "", add_mark = TRUE) {
-	df <- .read_hledger(hfile, flags)
+read_hledger <- function(hfile, flags = "", add_mark = TRUE) {
+	cfile <- tempfile(fileext = ".csv")
+	on.exit(unlink(cfile), add = TRUE)
+	args <- c("print", "-f", shell_path(hfile), "-o", shell_path(cfile), flags)
+	run_tool("hledger", args)
+	df <- clean_hledger_csv(read_csv_tibble(cfile))
 	if (!add_mark) {
 		df <- select(df, -"mark")
 	}
 	df
 }
 
-.read_hledger <- function(hfile, flags) {
-	cfile <- tempfile(fileext = ".csv")
-	on.exit(unlink(cfile), add = TRUE)
-	args <- c("print", "-f", .nf(hfile), "-o", .nf(cfile), flags)
-	.system("hledger", args)
-	df <- .read_csv(cfile)
-	.clean_hledger(df)
-}
-
 #' @importFrom tibble tibble
 #' @importFrom tibble as_tibble
 #' @importFrom utils read.csv
-.read_csv <- function(cfile, ...) {
+read_csv_tibble <- function(cfile, ...) {
 	as_tibble(read.csv(cfile, stringsAsFactors = FALSE, ...))
 }
 
-.system <- function(cmd, args) {
+run_tool <- function(cmd, args) {
 	output <- suppressWarnings(system2(cmd, args, stdout = TRUE, stderr = TRUE))
 	status <- attr(output, "status")
 	if (!is.null(status) && status != 0L) {
@@ -317,7 +315,7 @@ register_hledger <- function(
 	output
 }
 
-.clean_hledger <- function(df) {
+clean_hledger_csv <- function(df) {
 	if (nrow(df) > 0L) {
 		df <- mutate(df, date = as.Date(date, tryFormats = c("%Y-%m-%d", "%Y/%m/%d")))
 		df <- mutate(
@@ -336,8 +334,8 @@ register_hledger <- function(
 				paste0(" | ", .data$description)
 			)
 		)
-		df <- mutate(df, payee = .left_of_split(.data$description, " \\| "))
-		df <- mutate(df, description = .right_of_split(.data$description, " \\| "))
+		df <- mutate(df, payee = left_of_split(.data$description, " \\| "))
+		df <- mutate(df, description = right_of_split(.data$description, " \\| "))
 		df <- mutate(
 			df,
 			payee = ifelse(.data$payee == "", NA, .data$payee),
@@ -374,10 +372,10 @@ register_hledger <- function(
 	df
 }
 
-.left_of_split <- function(strings, split) {
+left_of_split <- function(strings, split) {
 	sapply(strsplit(strings, split), function(x) x[1])
 }
-.right_of_split <- function(strings, split) {
+right_of_split <- function(strings, split) {
 	sapply(strsplit(strings, split), function(x) x[2])
 }
 
@@ -388,34 +386,34 @@ register_ledger <- function(file, flags = "", date = NULL) {
 		flags <- c(flags, paste0("--end=", date))
 	}
 	flags <- c(flags, "--empty")
-	df <- .read_ledger(file, flags)
-	.select_columns(df)
+	df <- read_ledger(file, flags)
+	select_register_columns(df)
 }
 
-.read_ledger <- function(lfile, flags) {
+read_ledger <- function(lfile, flags) {
 	cfile <- tempfile(fileext = ".csv")
 	on.exit(unlink(cfile), add = TRUE)
-	args <- c("csv", "-f", .nf(lfile), "-o", .nf(cfile), flags)
-	tryCatch(.system("ledger", args), error = function(e) {
+	args <- c("csv", "-f", shell_path(lfile), "-o", shell_path(cfile), flags)
+	tryCatch(run_tool("ledger", args), error = function(e) {
 		if (
-			!.is_windows() ||
+			!is_windows() ||
 				!file.exists(lfile) ||
 				!grepl("Cannot read journal file", conditionMessage(e), fixed = TRUE)
 		) {
 			stop(e)
 		}
-		.system_ledger_relative(lfile, cfile, flags)
+		run_ledger_relative(lfile, cfile, flags)
 	})
-	.clean_ledger(.read_csv(cfile, header = FALSE))
+	clean_ledger_csv(read_csv_tibble(cfile, header = FALSE))
 }
 
-.is_windows <- function() .Platform$OS.type == "windows"
+is_windows <- function() .Platform$OS.type == "windows"
 
 # Cygwin builds of ledger before 3.5.0 (e.g. Chocolatey's 3.1.1 from 2018)
 # treat absolute Windows paths like `C:\...` as relative to the working
 # directory (ledger/ledger#1188), so pass them bare file names instead.
 # Relative `include` directives won't resolve with this workaround.
-.system_ledger_relative <- function(lfile, cfile, flags) {
+run_ledger_relative <- function(lfile, cfile, flags) {
 	tlfile <- tempfile(fileext = ".ledger")
 	on.exit(unlink(tlfile), add = TRUE)
 	file.copy(lfile, tlfile)
@@ -423,10 +421,10 @@ register_ledger <- function(file, flags = "", date = NULL) {
 	on.exit(setwd(wd), add = TRUE)
 	setwd(dirname(tlfile))
 	args <- c("csv", "-f", basename(tlfile), "-o", basename(cfile), flags)
-	.system("ledger", args)
+	run_tool("ledger", args)
 }
 
-.clean_ledger <- function(df) {
+clean_ledger_csv <- function(df) {
 	names(df) <- c(
 		"date",
 		"code",
@@ -462,8 +460,8 @@ register_ledger <- function(file, flags = "", date = NULL) {
 			.data$description,
 			paste0(" | ", .data$description)
 		),
-		payee = .left_of_split(.data$description, " \\| "),
-		description = .right_of_split(.data$description, " \\| "),
+		payee = left_of_split(.data$description, " \\| "),
+		description = right_of_split(.data$description, " \\| "),
 		payee = ifelse(.data$payee == "", NA_character_, .data$payee),
 		description = ifelse(.data$description == "", NA_character_, .data$description),
 		payee = as.character(.data$payee),
@@ -473,31 +471,31 @@ register_ledger <- function(file, flags = "", date = NULL) {
 	df
 }
 
-.is_binary_on_path <- function(binary) {
+has_binary <- function(binary) {
 	Sys.which(binary) != ""
 }
-.is_toolchain_supported <- function(toolchain) {
+is_toolchain_available <- function(toolchain) {
 	if (toolchain == "ledger") {
-		.is_binary_on_path("ledger")
+		has_binary("ledger")
 	} else if (toolchain == "hledger") {
-		.is_binary_on_path("hledger")
+		has_binary("hledger")
 	} else if (toolchain == "beancount") {
-		.is_binary_on_path("bean-query") || .is_binary_on_path("rledger")
+		has_binary("bean-query") || has_binary("rledger")
 	} else if (toolchain == "bean-query") {
-		.is_binary_on_path("bean-query")
+		has_binary("bean-query")
 	} else if (toolchain == "rledger") {
-		.is_binary_on_path("rledger")
+		has_binary("rledger")
 	} else if (toolchain == "bean-report_ledger") {
-		.is_binary_on_path("ledger") && .is_binary_on_path("bean-report")
+		has_binary("ledger") && has_binary("bean-report")
 	} else if (toolchain == "bean-report_hledger") {
-		.is_binary_on_path("hledger") && .is_binary_on_path("bean-report")
+		has_binary("hledger") && has_binary("bean-report")
 	} else {
 		FALSE
 	}
 }
 
-.assert_toolchain <- function(toolchain) {
-	if (!.is_toolchain_supported(toolchain)) {
+assert_toolchain_available <- function(toolchain) {
+	if (!is_toolchain_available(toolchain)) {
 		stop(paste(toolchain, "binaries not found on path"))
 	}
 }

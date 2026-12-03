@@ -20,7 +20,7 @@ jobs:
       matrix:
         config:
           # - {os: macOS-latest,   r: 'release'}
-          # - {os: windows-latest, r: 'release'}
+          - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest,   r: 'release'}
           - {os: ubuntu-latest,   r: 'oldrel-1'}
@@ -37,8 +37,16 @@ jobs:
 
       - uses: r-lib/actions/setup-pandoc@v2
 
+      - name: Install ledger/hledger (Windows)
+        if: runner.os == 'Windows'
+        run: |
+            choco install -y ledger hledger
+            ledger --version
+            hledger --version
+        shell: bash
+
       - name: Install ledger/hledger/beancount/rustledger
-        if: always()
+        if: runner.os == 'Linux'
         run: |
             sudo apt-get install -y ledger
             sudo apt-get install -y hledger

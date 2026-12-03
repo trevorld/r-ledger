@@ -13,7 +13,7 @@ df_file <- data.frame(
 )
 
 skip_toolchain <- function(file, toolchain) {
-	if (!.is_toolchain_supported(toolchain)) {
+	if (!is_toolchain_available(toolchain)) {
 		skip(paste(toolchain, "binaries not found"))
 	}
 }

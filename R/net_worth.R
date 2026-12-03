@@ -53,7 +53,7 @@ net_worth <- function(
 ) {
 	df <- bind_rows(lapply(
 		date,
-		.net_worth_helper,
+		net_worth_on_date,
 		file,
 		include,
 		exclude,
@@ -75,7 +75,7 @@ net_worth <- function(
 #' @importFrom dplyr summarize
 #' @importFrom tidyr spread
 #' @importFrom tidyselect one_of
-.net_worth_helper <- function(date, file, include, exclude, flags, toolchain, ignore_case) {
+net_worth_on_date <- function(date, file, include, exclude, flags, toolchain, ignore_case) {
 	df <- switch(
 		toolchain,
 		ledger = register_ledger(file, flags, date),

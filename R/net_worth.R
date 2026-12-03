@@ -110,7 +110,6 @@ net_worth_on_date <- function(date, file, include, exclude, flags, toolchain, ig
 		exclude <- paste(exclude, collapse = "|")
 		df <- filter(df, !grepl(exclude, .data$account, ignore.case = ignore_case))
 	}
-	df <- filter(df, grepl(include, .data$account, ignore.case = ignore_case))
 	df <- mutate(df, account = tolower(gsub("^([[:alnum:]]*)?:.*", "\\1", .data$account)))
 	df <- mutate(df, account = gsub("<revalued>", "revalued", .data$account))
 	df_by <- summarize(group_by(df, .data$account, .data$commodity), total = sum(.data$amount))

@@ -180,6 +180,7 @@ bql_query <- function(date) {
 	query
 }
 
+#' @importFrom stringr str_remove
 #' @importFrom stringr str_squish
 #' @importFrom stringr str_trim
 clean_beancount_csv <- function(df) {
@@ -320,7 +321,7 @@ clean_hledger_csv <- function(df) {
 		df <- mutate(df, date = as.Date(date, tryFormats = c("%Y-%m-%d", "%Y/%m/%d")))
 		df <- split_payee_description(df)
 
-		df <- mutate(df, amount = gsub(" @.*$", "", .data$amount))
+		df <- mutate(df, amount = str_remove(.data$amount, " @.*$"))
 		df <- mutate(df, amount = to_numeric(.data$amount))
 		df <- mutate(df, id = as.character(.data$txnidx))
 
@@ -434,11 +435,7 @@ clean_ledger_csv <- function(df) {
 			sub("^([*!]) .*", "\\1", .data$description),
 			.data$mark
 		),
-		description = ifelse(
-			grepl("^[*!] ", .data$description),
-			sub("^[*!] ", "", .data$description),
-			.data$description
-		)
+		description = str_remove(.data$description, "^[*!] ")
 	)
 	df <- split_payee_description(df)
 	df <- mutate(

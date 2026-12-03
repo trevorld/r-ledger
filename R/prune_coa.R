@@ -52,5 +52,5 @@ prune_coa_string <- function(x, depth = 1) {
 	mm <- str_split(x, pattern = ":", simplify = TRUE)
 	mm <- mm[, 1:min(depth, ncol(mm)), drop = FALSE]
 	rr <- apply(mm, 1, function(x) paste(x, collapse = ":"))
-	gsub(":+$", "", rr)
+	str_remove(rr, ":+$")
 }

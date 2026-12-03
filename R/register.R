@@ -318,29 +318,7 @@ run_tool <- function(cmd, args) {
 clean_hledger_csv <- function(df) {
 	if (nrow(df) > 0L) {
 		df <- mutate(df, date = as.Date(date, tryFormats = c("%Y-%m-%d", "%Y/%m/%d")))
-		df <- mutate(
-			df,
-			description = ifelse(
-				grepl("\\|$", .data$description),
-				paste0(.data$description, " "),
-				.data$description
-			)
-		)
-		df <- mutate(
-			df,
-			description = ifelse(
-				grepl("\\|", .data$description),
-				.data$description,
-				paste0(" | ", .data$description)
-			)
-		)
-		df <- mutate(df, payee = left_of_split(.data$description, " \\| "))
-		df <- mutate(df, description = right_of_split(.data$description, " \\| "))
-		df <- mutate(
-			df,
-			payee = ifelse(.data$payee == "", NA, .data$payee),
-			description = ifelse(.data$description == "", NA, .data$description)
-		)
+		df <- split_payee_description(df)
 
 		df <- mutate(df, amount = gsub(" @.*$", "", .data$amount))
 		df <- mutate(df, amount = to_numeric(.data$amount))
@@ -372,11 +350,17 @@ clean_hledger_csv <- function(df) {
 	df
 }
 
-left_of_split <- function(strings, split) {
-	sapply(strsplit(strings, split), function(x) x[1])
-}
-right_of_split <- function(strings, split) {
-	sapply(strsplit(strings, split), function(x) x[2])
+# ledger and hledger combine the payee and description as "payee | description"
+split_payee_description <- function(df) {
+	description <- df$description
+	description <- ifelse(grepl("\\|$", description), paste0(description, " "), description)
+	description <- ifelse(grepl("\\|", description), description, paste0(" | ", description))
+	parts <- strsplit(description, " \\| ")
+	payee <- vapply(parts, function(x) x[1L], character(1L))
+	description <- vapply(parts, function(x) x[2L], character(1L))
+	df$payee <- ifelse(payee == "", NA_character_, payee)
+	df$description <- ifelse(description == "", NA_character_, description)
+	df
 }
 
 #' @rdname register
@@ -438,8 +422,10 @@ clean_ledger_csv <- function(df) {
 	df <- mutate(
 		df,
 		date = as.Date(date, "%Y/%m/%d"),
-		# When a transaction code is present, ledger embeds the mark in the
-		# description instead of the mark column
+		# When a transaction code is present, ledger 3.4.1 and earlier embed the
+		# mark in the description instead of the mark column (ledger/ledger#3115).
+		# This is fixed in ledger's development version, so drop this once a
+		# fixed release is widely available.
 		mark = ifelse(
 			.data$mark == "" & grepl("^[*!] ", .data$description),
 			sub("^([*!]) .*", "\\1", .data$description),
@@ -449,22 +435,11 @@ clean_ledger_csv <- function(df) {
 			grepl("^[*!] ", .data$description),
 			sub("^[*!] ", "", .data$description),
 			.data$description
-		),
-		description = ifelse(
-			grepl("\\|$", .data$description),
-			paste0(.data$description, " "),
-			.data$description
-		),
-		description = ifelse(
-			grepl("\\|", .data$description),
-			.data$description,
-			paste0(" | ", .data$description)
-		),
-		payee = left_of_split(.data$description, " \\| "),
-		description = right_of_split(.data$description, " \\| "),
-		payee = ifelse(.data$payee == "", NA_character_, .data$payee),
-		description = ifelse(.data$description == "", NA_character_, .data$description),
-		payee = as.character(.data$payee),
+		)
+	)
+	df <- split_payee_description(df)
+	df <- mutate(
+		df,
 		code = ifelse(.data$code == "", NA_character_, as.character(.data$code)),
 		comment = str_trim(as.character(.data$comment))
 	)

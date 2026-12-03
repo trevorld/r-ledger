@@ -71,6 +71,16 @@ test_that("register_ledger() falls back to relative paths for old Cygwin ledger 
 	expect_equal(register_ledger(lfile), expected)
 	expect_error(register_ledger(tempfile(fileext = ".ledger")), "Cannot read journal file")
 })
+test_that("split_payee_description() splits on ' | '", {
+	df <- tibble::tibble(description = c("Payee | Desc", "Desc", "Payee |", " | Desc", ""))
+	expect_equal(
+		split_payee_description(df),
+		tibble::tibble(
+			description = c("Desc", "Desc", NA, "Desc", NA),
+			payee = c("Payee", NA, "Payee", NA, NA)
+		)
+	)
+})
 test_that("default_toolchain works as expected", {
 	expect_error(ledger::register("test.docx"), "Couldn't find an acceptable toolchain for docx")
 })

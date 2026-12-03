@@ -396,7 +396,9 @@ register_ledger <- function(file, flags = "", date = NULL) {
 	cfile <- tempfile(fileext = ".csv")
 	on.exit(unlink(cfile), add = TRUE)
 	if (.Platform$OS.type == "windows") {
-		# ledger on Windows seems to choke on absolute file paths
+		# The Cygwin build of ledger 3.1.1 from Chocolatey treats absolute
+		# Windows paths like `C:\...` as relative to the working directory.
+		# Chocolatey's ledger 3.1.2 (March 2019) and later don't need this.
 		tlfile <- tempfile(fileext = ".ledger")
 		on.exit(unlink(tlfile), add = TRUE)
 		file.copy(lfile, tlfile)

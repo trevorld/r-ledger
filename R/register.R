@@ -308,9 +308,13 @@ register_hledger <- function(
 }
 
 .system <- function(cmd, args) {
-	tryCatch(system2(cmd, args, stdout = TRUE, stderr = TRUE), warning = function(w) {
-		stop(paste(c(paste(cmd, "had an import error:"), w), collapse = "\n"))
-	})
+	output <- suppressWarnings(system2(cmd, args, stdout = TRUE, stderr = TRUE))
+	status <- attr(output, "status")
+	if (!is.null(status) && status != 0L) {
+		msg <- sprintf("%s had an import error (exit status %s):", cmd, status)
+		stop(paste(c(msg, output), collapse = "\n"), call. = FALSE)
+	}
+	output
 }
 
 .clean_hledger <- function(df) {

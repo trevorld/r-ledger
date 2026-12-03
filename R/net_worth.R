@@ -61,14 +61,13 @@ net_worth <- function(
 		toolchain,
 		ignore_case
 	))
-	for (name in names(df)) {
-		if (!name %in% c("commodity", "date")) {
-			df[[name]] <- ifelse(is.na(df[[name]]), 0, df[[name]])
-		}
+	for (name in setdiff(names(df), c("commodity", "date"))) {
+		df[[name]] <- coalesce(df[[name]], 0)
 	}
 	df
 }
 
+#' @importFrom dplyr coalesce
 #' @importFrom dplyr filter
 #' @importFrom dplyr group_by
 #' @importFrom dplyr left_join

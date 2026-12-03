@@ -145,7 +145,7 @@ convert_with_bean_report <- function(file, format) {
 	args <- c("-o", shell_path(tfile), shell_path(file), format)
 	if (is_windows()) {
 		# bean-report on Windows seems to choke when called from system2
-		shell(paste("bean-report -o", shell_path(tfile), shell_path(file), format), mustWork = TRUE)
+		shell(paste(c("bean-report", args), collapse = " "), mustWork = TRUE)
 	} else {
 		run_tool("bean-report", args)
 	}
@@ -180,7 +180,6 @@ bql_query <- function(date) {
 	query
 }
 
-#' @importFrom stringr str_remove
 #' @importFrom stringr str_squish
 #' @importFrom stringr str_trim
 clean_beancount_csv <- function(df) {
@@ -228,7 +227,6 @@ register_beancount <- function(file, date = NULL) {
 	}
 }
 
-#' @importFrom tidyr separate
 #' @rdname register
 #' @export
 register_bean_query <- function(file, date = NULL) {
@@ -237,10 +235,7 @@ register_bean_query <- function(file, date = NULL) {
 	args <- c("-f", "csv", "-o", shell_path(cfile), shell_path(file), shQuote(query))
 	if (is_windows()) {
 		# bean-query on Windows seems to choke when called from system2
-		shell(
-			paste("bean-query -f csv -o", shell_path(cfile), shell_path(file), shQuote(query)),
-			mustWork = TRUE
-		)
+		shell(paste(c("bean-query", args), collapse = " "), mustWork = TRUE)
 	} else {
 		run_tool("bean-query", args)
 	}
@@ -316,6 +311,7 @@ run_tool <- function(cmd, args) {
 	output
 }
 
+#' @importFrom stringr str_remove
 clean_hledger_csv <- function(df) {
 	if (nrow(df) > 0L) {
 		df <- mutate(df, date = as.Date(date, tryFormats = c("%Y-%m-%d", "%Y/%m/%d")))
@@ -354,16 +350,17 @@ clean_hledger_csv <- function(df) {
 # Like hledger, split "payee | description" at the first "|".  Unlike hledger,
 # which uses the whole description as the payee when there is no "|",
 # leave the payee missing in that case.
+#' @importFrom dplyr na_if
 #' @importFrom stringr fixed
 #' @importFrom stringr str_split_fixed
 split_payee_description <- function(df) {
 	description <- as.character(df$description)
 	has_pipe <- grepl("|", description, fixed = TRUE)
 	parts <- str_split_fixed(description, fixed("|"), n = 2L)
-	payee <- ifelse(has_pipe, str_trim(parts[, 1L]), NA_character_)
-	description <- str_trim(ifelse(has_pipe, parts[, 2L], parts[, 1L]))
-	df$payee <- ifelse(payee == "", NA_character_, payee)
-	df$description <- ifelse(description == "", NA_character_, description)
+	payee <- ifelse(has_pipe, parts[, 1L], NA_character_)
+	description <- ifelse(has_pipe, parts[, 2L], parts[, 1L])
+	df$payee <- na_if(str_trim(payee), "")
+	df$description <- na_if(str_trim(description), "")
 	df
 }
 
@@ -440,7 +437,7 @@ clean_ledger_csv <- function(df) {
 	df <- split_payee_description(df)
 	df <- mutate(
 		df,
-		code = ifelse(.data$code == "", NA_character_, as.character(.data$code)),
+		code = na_if(as.character(.data$code), ""),
 		comment = str_trim(as.character(.data$comment))
 	)
 	df

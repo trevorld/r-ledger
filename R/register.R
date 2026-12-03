@@ -83,6 +83,15 @@ default_toolchain <- function(file) {
 #'      head(dfb)
 #'  }
 register <- function(file, ..., toolchain = default_toolchain(file), date = NULL) {
+	if (toolchain %in% c("bean-report_ledger", "bean-report_hledger")) {
+		.Defunct(
+			msg = paste0(
+				'`toolchain = "',
+				toolchain,
+				'"` is defunct. Use `toolchain = "beancount"` instead.'
+			)
+		)
+	}
 	assert_toolchain_available(toolchain)
 	switch(
 		toolchain,
@@ -90,29 +99,7 @@ register <- function(file, ..., toolchain = default_toolchain(file), date = NULL
 		"hledger" = register_hledger(file, ..., date = date),
 		"beancount" = register_beancount(file, ..., date = date),
 		"bean-query" = register_bean_query(file, ..., date = date),
-		"rledger" = register_rledger(file, ..., date = date),
-		"bean-report_ledger" = {
-			.Deprecated(
-				msg = paste(
-					'`toolchain = "bean-report_ledger" is deprecated.',
-					'Use `toolchain = "beancount"` instead.'
-				)
-			)
-			file <- convert_with_bean_report(file, "ledger")
-			on.exit(unlink(file), add = TRUE)
-			register_ledger(file, ..., date = date)
-		},
-		"bean-report_hledger" = {
-			.Deprecated(
-				msg = paste(
-					'`toolchain = "bean-report_hledger" is deprecated.',
-					'Use `toolchain = "beancount"` instead.'
-				)
-			)
-			file <- convert_with_bean_report(file, "hledger")
-			on.exit(unlink(file), add = TRUE)
-			register_hledger(file, ..., date = date)
-		}
+		"rledger" = register_rledger(file, ..., date = date)
 	)
 }
 
@@ -139,18 +126,6 @@ select_register_columns <- function(df) {
 }
 
 shell_path <- function(filename) shQuote(normalizePath(filename, mustWork = FALSE))
-
-convert_with_bean_report <- function(file, format) {
-	tfile <- tempfile(fileext = paste0(".", format))
-	args <- c("-o", shell_path(tfile), shell_path(file), format)
-	if (is_windows()) {
-		# bean-report on Windows seems to choke when called from system2
-		shell(paste(c("bean-report", args), collapse = " "), mustWork = TRUE)
-	} else {
-		run_tool("bean-report", args)
-	}
-	tfile
-}
 
 bql_query <- function(date) {
 	query <- paste(
@@ -457,10 +432,6 @@ is_toolchain_available <- function(toolchain) {
 		has_binary("bean-query")
 	} else if (toolchain == "rledger") {
 		has_binary("rledger")
-	} else if (toolchain == "bean-report_ledger") {
-		has_binary("ledger") && has_binary("bean-report")
-	} else if (toolchain == "bean-report_hledger") {
-		has_binary("hledger") && has_binary("bean-report")
 	} else {
 		FALSE
 	}

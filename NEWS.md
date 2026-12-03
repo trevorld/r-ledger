@@ -1,6 +1,7 @@
 ledger 2.1.2 (development)
 ==========================
 
+* The `"bean-report_ledger"` and `"bean-report_hledger"` toolchains, deprecated since 2.0.13, are now defunct and throw an error. Use `toolchain = "beancount"` instead, which works with the `bean-query` included in `beancount` 2.x as well as with `beanquery` or `rustledger`.
 * `net_worth()` now groups accounts by their full top-level account name even when it contains spaces or punctuation (e.g. `Assets Old:Cash` and `My-Bank:Checking` are now summed into `assets old` and `my-bank` columns instead of getting a column per account).
 * `prune_coa()` and `prune_coa_string()` now return `""` for every account when `depth = 0` (instead of the top-level account), keep missing accounts as `NA` (instead of `"NA"`), and throw an error for a negative `depth`. `prune_coa_string()` also now returns an empty character vector for empty input instead of throwing an error.
 * `register()` and `net_worth()` import errors now include the error message printed by the underlying command-line tool (e.g. `ledger` or `hledger`) instead of only its exit status.
@@ -28,7 +29,7 @@ ledger 2.0.13
 Deprecated features
 -------------------
 
-* The `"bean-report_ledger"` and `"bean-report_hledger"` toolchains are deprecated since `bean-report` was removed from `beancount` in 2020.
+* The `"bean-report_ledger"` and `"bean-report_hledger"` toolchains are deprecated since `bean-report` was removed from `beancount` 3.0.
   Use the `"beancount"` toolchain that uses `bean-query` instead.
 
 New features

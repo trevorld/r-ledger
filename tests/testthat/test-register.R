@@ -7,17 +7,9 @@ lefile <- system.file("extdata", "empty.ledger", package = "ledger")
 hefile <- system.file("extdata", "empty.hledger", package = "ledger")
 befile <- system.file("extdata", "empty.beancount", package = "ledger")
 df_file <- data.frame(
-	file = c(lfile, hfile, bfile, bfile, bfile, bfile, bfile),
-	efile = c(lefile, hefile, befile, befile, befile, befile, befile),
-	toolchain = c(
-		"ledger",
-		"hledger",
-		"beancount",
-		"bean-query",
-		"rledger",
-		"bean-report_ledger",
-		"bean-report_hledger"
-	),
+	file = c(lfile, hfile, bfile, bfile, bfile),
+	efile = c(lefile, hefile, befile, befile, befile),
+	toolchain = c("ledger", "hledger", "beancount", "bean-query", "rledger"),
 	stringsAsFactors = FALSE
 )
 
@@ -26,6 +18,10 @@ test_that("assert_toolchain_available works as expected", {
 		assert_toolchain_available("does-not-exist"),
 		"does-not-exist binaries not found on path"
 	)
+})
+test_that("register() errors for defunct bean-report toolchains", {
+	expect_error(register(bfile, toolchain = "bean-report_ledger"), "is defunct")
+	expect_error(register(bfile, toolchain = "bean-report_hledger"), "is defunct")
 })
 test_that("run_tool includes command output in errors", {
 	rscript <- file.path(R.home("bin"), "Rscript")
@@ -123,21 +119,13 @@ skip_toolchain <- function(file, toolchain) {
 		expect_error(ledger::register(file, toolchain = toolchain))
 		skip(paste(toolchain, "binaries not found"))
 	}
-	if (toolchain == "bean-report_hledger") skip_on_appveyor()
 }
 
 for (ii in seq_len(nrow(df_file))) {
 	toolchain <- df_file$toolchain[ii]
 	file <- df_file$file[ii]
 	empty_file <- df_file$efile[ii]
-	deprecated_toolchains <- c("bean-report_ledger", "bean-report_hledger")
-	register_ <- function(...) {
-		if (toolchain %in% deprecated_toolchains) {
-			suppressWarnings(ledger::register(..., toolchain = toolchain))
-		} else {
-			ledger::register(..., toolchain = toolchain)
-		}
-	}
+	register_ <- function(...) ledger::register(..., toolchain = toolchain)
 
 	test_that(paste("register works as expected on", basename(file), "using", toolchain), {
 		skip_toolchain(file, toolchain)
@@ -190,7 +178,7 @@ for (ii in seq_len(nrow(df_file))) {
 			expect_equal(df, df2)
 		}
 
-		if (toolchain %in% c("hledger", "bean-report_hledger")) {
+		if (toolchain == "hledger") {
 			expect_equal(investment$historical_cost, 1000)
 			expect_equal(investment$market_value, 2000)
 			df <- register_(file, flags = "tag:restaurant")
@@ -203,7 +191,7 @@ for (ii in seq_len(nrow(df_file))) {
 			expect_equal(investment$historical_cost, 1000)
 			expect_equal(investment$market_value, 2000)
 		}
-		if (toolchain %in% c("ledger", "bean-report_ledger")) {
+		if (toolchain == "ledger") {
 			expect_warning(investment$market_value)
 		}
 	})
@@ -211,7 +199,7 @@ for (ii in seq_len(nrow(df_file))) {
 	test_that(paste("register works as expected on empty file using", toolchain), {
 		skip_toolchain(file, toolchain)
 
-		if (!toolchain %in% c("ledger", "bean-report_ledger")) {
+		if (toolchain != "ledger") {
 			df <- register_(empty_file)
 			expect_equal(nrow(df), 0)
 		} else {
@@ -220,7 +208,6 @@ for (ii in seq_len(nrow(df_file))) {
 	})
 
 	test_that(paste("register keeps commodity of zero amounts using", toolchain), {
-		skip_if(toolchain %in% deprecated_toolchains)
 		skip_toolchain(file, toolchain)
 
 		zero_file <- zero_amount_file(toolchain)

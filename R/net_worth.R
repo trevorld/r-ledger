@@ -110,7 +110,7 @@ net_worth_on_date <- function(date, file, include, exclude, flags, toolchain, ig
 		exclude <- paste(exclude, collapse = "|")
 		df <- filter(df, !grepl(exclude, .data$account, ignore.case = ignore_case))
 	}
-	df <- mutate(df, account = tolower(str_remove(.data$account, ":.*$")))
+	df <- mutate(df, account = tolower(prune_coa_string(.data$account, 1)))
 	df <- mutate(df, account = gsub("<revalued>", "revalued", .data$account))
 	df_by <- summarize(group_by(df, .data$account, .data$commodity), total = sum(.data$amount))
 	df_by <- tidyr::spread(df_by, .data$account, .data$total)

@@ -5,6 +5,10 @@ test_that("prune_coa works as expected", {
 	expect_equal(prune_coa_string(string), rep("A", 3))
 	expect_equal(prune_coa_string(string, 2), c("A:B", "A", "A:B"))
 	expect_equal(prune_coa_string(string, 3), c("A:B:C", "A", "A:B"))
+	expect_equal(prune_coa_string(string, 0), rep("", 3))
+	expect_equal(prune_coa_string(character()), character())
+	expect_equal(prune_coa_string(c("A:B", NA)), c("A", NA))
+	expect_error(prune_coa_string(string, -1), "non-negative")
 
 	df <- tibble::tribble(
 		~account, ~amount,

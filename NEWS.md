@@ -2,6 +2,7 @@ ledger 2.1.2 (development)
 ==========================
 
 * `net_worth()` now groups accounts by their full top-level account name even when it contains spaces or punctuation (e.g. `Assets Old:Cash` and `My-Bank:Checking` are now summed into `assets old` and `my-bank` columns instead of getting a column per account).
+* `prune_coa()` and `prune_coa_string()` now return `""` for every account when `depth = 0` (instead of the top-level account), keep missing accounts as `NA` (instead of `"NA"`), and throw an error for a negative `depth`. `prune_coa_string()` also now returns an empty character vector for empty input instead of throwing an error.
 * `register()` and `net_worth()` import errors now include the error message printed by the underlying command-line tool (e.g. `ledger` or `hledger`) instead of only its exit status.
 * `register()`, `register_hledger()`, and `register_ledger()` now split the payee from the description at the first `|` (like `hledger` does), so a description may contain `|` and spaces around the `|` are optional (e.g. `Payee|Note` or `Payee | a | b`).
 * `register_ledger()` now cleans up its temporary files on Windows.

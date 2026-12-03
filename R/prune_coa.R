@@ -46,11 +46,17 @@ prune_coa <- function(df, depth = 1, variable, name) {
 
 #' @rdname prune_coa
 #' @param x Character vector
+#' @importFrom stringr str_remove
 #' @importFrom stringr str_split
+#' @importFrom utils head
 #' @export
 prune_coa_string <- function(x, depth = 1) {
-	mm <- str_split(x, pattern = ":", simplify = TRUE)
-	mm <- mm[, 1:min(depth, ncol(mm)), drop = FALSE]
-	rr <- apply(mm, 1, function(x) paste(x, collapse = ":"))
-	str_remove(rr, ":+$")
+	if (length(depth) != 1L || is.na(depth) || depth < 0) {
+		stop("`depth` must be a single non-negative number")
+	}
+	parts <- str_split(x, pattern = ":")
+	pruned <- vapply(parts, function(p) paste(head(p, depth), collapse = ":"), character(1L))
+	pruned <- str_remove(pruned, ":+$")
+	pruned[is.na(x)] <- NA_character_
+	pruned
 }

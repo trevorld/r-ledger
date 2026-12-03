@@ -395,22 +395,35 @@ register_ledger <- function(file, flags = "", date = NULL) {
 .read_ledger <- function(lfile, flags) {
 	cfile <- tempfile(fileext = ".csv")
 	on.exit(unlink(cfile), add = TRUE)
-	if (.Platform$OS.type == "windows") {
-		# The Cygwin build of ledger 3.1.1 from Chocolatey treats absolute
-		# Windows paths like `C:\...` as relative to the working directory.
-		# Chocolatey's ledger 3.1.2 (March 2019) and later don't need this.
-		tlfile <- tempfile(fileext = ".ledger")
-		on.exit(unlink(tlfile), add = TRUE)
-		file.copy(lfile, tlfile)
-		wd <- getwd()
-		on.exit(setwd(wd), add = TRUE)
-		setwd(tempdir())
-		args <- c("csv", "-f", basename(tlfile), "-o", basename(cfile), flags)
-	} else {
-		args <- c("csv", "-f", .nf(lfile), "-o", .nf(cfile), flags)
-	}
-	.system("ledger", args)
+	args <- c("csv", "-f", .nf(lfile), "-o", .nf(cfile), flags)
+	tryCatch(.system("ledger", args), error = function(e) {
+		if (
+			!.is_windows() ||
+				!file.exists(lfile) ||
+				!grepl("Cannot read journal file", conditionMessage(e), fixed = TRUE)
+		) {
+			stop(e)
+		}
+		.system_ledger_relative(lfile, cfile, flags)
+	})
 	.clean_ledger(.read_csv(cfile, header = FALSE))
+}
+
+.is_windows <- function() .Platform$OS.type == "windows"
+
+# Cygwin builds of ledger before 3.5.0 (e.g. Chocolatey's 3.1.1 from 2018)
+# treat absolute Windows paths like `C:\...` as relative to the working
+# directory (ledger/ledger#1188), so pass them bare file names instead.
+# Relative `include` directives won't resolve with this workaround.
+.system_ledger_relative <- function(lfile, cfile, flags) {
+	tlfile <- tempfile(fileext = ".ledger")
+	on.exit(unlink(tlfile), add = TRUE)
+	file.copy(lfile, tlfile)
+	wd <- getwd()
+	on.exit(setwd(wd), add = TRUE)
+	setwd(dirname(tlfile))
+	args <- c("csv", "-f", basename(tlfile), "-o", basename(cfile), flags)
+	.system("ledger", args)
 }
 
 .clean_ledger <- function(df) {

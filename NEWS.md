@@ -3,6 +3,7 @@ ledger 2.1.2 (development)
 
 * `register()` and `net_worth()` import errors now include the error message printed by the underlying command-line tool (e.g. `ledger` or `hledger`) instead of only its exit status.
 * `register_ledger()` now cleans up its temporary files on Windows.
+* `register_ledger()` now passes the absolute path of the journal to `ledger` on Windows too, so relative `include` directives now resolve. It only falls back to running `ledger` on a temporary copy of the journal if `ledger` can't read the absolute path, as Cygwin builds of `ledger` before 3.5.0 can't (#38).
 
 ledger 2.1.1
 ============

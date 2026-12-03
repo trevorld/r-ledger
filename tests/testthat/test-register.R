@@ -37,6 +37,37 @@ test_that("register reports ledger's own error message", {
 	writeLines(c("2016-01-01 * Bad", "  Assets:A   10 USD", "  Assets:B   -5 USD"), bad_file)
 	expect_error(ledger::register(bad_file, toolchain = "ledger"), "Transaction does not balance")
 })
+test_that("register_ledger() resolves relative include directives", {
+	skip_on_cran()
+	skip_if_not(.is_toolchain_supported("ledger"), "ledger binaries not found")
+	dir <- tempfile()
+	dir.create(dir)
+	on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+	main <- file.path(dir, "main.ledger")
+	writeLines(c("include other.ledger", "", "2020-01-01 Main", "  A  1 USD", "  B"), main)
+	writeLines(c("2020-01-02 Other", "  A  2 USD", "  B"), file.path(dir, "other.ledger"))
+	expect_setequal(register_ledger(main)$description, c("Main", "Other"))
+})
+test_that("register_ledger() falls back to relative paths for old Cygwin ledger builds", {
+	skip_on_cran()
+	skip_if_not(.is_toolchain_supported("ledger"), "ledger binaries not found")
+	expected <- register_ledger(lfile)
+	real_system <- .system
+	local_mocked_bindings(
+		.is_windows = function() TRUE,
+		.system = function(cmd, args) {
+			if (grepl("[/\\\\]", args[3L])) {
+				stop(
+					"ledger had an import error (exit status 1):\nError: Cannot read journal file",
+					call. = FALSE
+				)
+			}
+			real_system(cmd, args)
+		}
+	)
+	expect_equal(register_ledger(lfile), expected)
+	expect_error(register_ledger(tempfile(fileext = ".ledger")), "Cannot read journal file")
+})
 test_that("default_toolchain works as expected", {
 	expect_error(ledger::register("test.docx"), "Couldn't find an acceptable toolchain for docx")
 })

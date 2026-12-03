@@ -350,14 +350,17 @@ clean_hledger_csv <- function(df) {
 	df
 }
 
-# ledger and hledger combine the payee and description as "payee | description"
+# Like hledger, split "payee | description" at the first "|".  Unlike hledger,
+# which uses the whole description as the payee when there is no "|",
+# leave the payee missing in that case.
+#' @importFrom stringr fixed
+#' @importFrom stringr str_split_fixed
 split_payee_description <- function(df) {
-	description <- df$description
-	description <- ifelse(grepl("\\|$", description), paste0(description, " "), description)
-	description <- ifelse(grepl("\\|", description), description, paste0(" | ", description))
-	parts <- strsplit(description, " \\| ")
-	payee <- vapply(parts, function(x) x[1L], character(1L))
-	description <- vapply(parts, function(x) x[2L], character(1L))
+	description <- as.character(df$description)
+	has_pipe <- grepl("|", description, fixed = TRUE)
+	parts <- str_split_fixed(description, fixed("|"), n = 2L)
+	payee <- ifelse(has_pipe, str_trim(parts[, 1L]), NA_character_)
+	description <- str_trim(ifelse(has_pipe, parts[, 2L], parts[, 1L]))
 	df$payee <- ifelse(payee == "", NA_character_, payee)
 	df$description <- ifelse(description == "", NA_character_, description)
 	df

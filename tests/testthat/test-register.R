@@ -71,13 +71,23 @@ test_that("register_ledger() falls back to relative paths for old Cygwin ledger 
 	expect_equal(register_ledger(lfile), expected)
 	expect_error(register_ledger(tempfile(fileext = ".ledger")), "Cannot read journal file")
 })
-test_that("split_payee_description() splits on ' | '", {
-	df <- tibble::tibble(description = c("Payee | Desc", "Desc", "Payee |", " | Desc", ""))
+test_that("split_payee_description() splits at the first '|'", {
+	description <- c(
+		"Payee | Desc",
+		"Desc",
+		"Payee |",
+		" | Desc",
+		"",
+		"Payee | a | b",
+		"Payee|Desc",
+		" Desc ",
+		"  "
+	)
 	expect_equal(
-		split_payee_description(df),
+		split_payee_description(tibble::tibble(description = description)),
 		tibble::tibble(
-			description = c("Desc", "Desc", NA, "Desc", NA),
-			payee = c("Payee", NA, "Payee", NA, NA)
+			description = c("Desc", "Desc", NA, "Desc", NA, "a | b", "Desc", "Desc", NA),
+			payee = c("Payee", NA, "Payee", NA, NA, "Payee", "Payee", NA, NA)
 		)
 	)
 })

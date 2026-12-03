@@ -395,18 +395,7 @@ register_ledger <- function(file, flags = "", date = NULL) {
 .read_ledger <- function(lfile, flags) {
 	cfile <- tempfile(fileext = ".csv")
 	on.exit(unlink(cfile), add = TRUE)
-	if (.Platform$OS.type == "windows") {
-		# ledger on Windows seems to choke on absolute file paths
-		tlfile <- tempfile(fileext = ".ledger")
-		on.exit(unlink(tlfile), add = TRUE)
-		file.copy(lfile, tlfile)
-		wd <- getwd()
-		on.exit(setwd(wd), add = TRUE)
-		setwd(tempdir())
-		args <- c("csv", "-f", basename(tlfile), "-o", basename(cfile), flags)
-	} else {
-		args <- c("csv", "-f", .nf(lfile), "-o", .nf(cfile), flags)
-	}
+	args <- c("csv", "-f", .nf(lfile), "-o", .nf(cfile), flags)
 	.system("ledger", args)
 	.clean_ledger(.read_csv(cfile, header = FALSE))
 }

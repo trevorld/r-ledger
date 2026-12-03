@@ -1,6 +1,7 @@
 ledger 2.1.2 (development)
 ==========================
 
+* `register()` and `net_worth()` import errors now include the error message printed by the underlying command-line tool (e.g. `ledger` or `hledger`) instead of only its exit status.
 * `register_ledger()` now cleans up its temporary files on Windows.
 
 ledger 2.1.1

@@ -24,6 +24,19 @@ df_file <- data.frame(
 test_that(".assert_toolchain works as expected", {
 	expect_error(.assert_toolchain("does-not-exist"), "does-not-exist binaries not found on path")
 })
+test_that(".system includes command output in errors", {
+	rscript <- file.path(R.home("bin"), "Rscript")
+	args <- c("-e", shQuote("message('boom'); quit(status = 2)"))
+	expect_error(.system(rscript, args), "had an import error \\(exit status 2\\):\nboom")
+})
+test_that("register reports ledger's own error message", {
+	skip_on_cran()
+	skip_if_not(.is_toolchain_supported("ledger"), "ledger binaries not found")
+	bad_file <- tempfile(fileext = ".ledger")
+	on.exit(unlink(bad_file), add = TRUE)
+	writeLines(c("2016-01-01 * Bad", "  Assets:A   10 USD", "  Assets:B   -5 USD"), bad_file)
+	expect_error(ledger::register(bad_file, toolchain = "ledger"), "Transaction does not balance")
+})
 test_that("default_toolchain works as expected", {
 	expect_error(ledger::register("test.docx"), "Couldn't find an acceptable toolchain for docx")
 })
